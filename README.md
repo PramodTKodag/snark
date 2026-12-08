@@ -25,7 +25,7 @@ Snark is an open-source, self-hostable REST API that serves AI-generated humor �
 
 - **Zero authentication** — fully public, no API keys needed
 - **Multi-provider** — Groq (free), Gemini, Claude, or any OpenAI-compatible endpoint (including a local Ollama), chosen in one config file, with automatic fallback
-- **Rate limited** — 50 requests/hour per IP
+- **Rate limited** — 50 requests/hour per IP, or a per-minute limit per [API key](#api-keys)
 - **One-command stack** — `docker compose up` brings the API, PostgreSQL, and Redis together; nothing external to provision
 - **Observability-ready** — structured JSON logs to any aggregator, plus an opt-in Loki + Alloy + Grafana + Prometheus stack (`--profile observability`) with a token-guarded `/metrics` endpoint
 - **Self-hosted** — run the whole thing on your own infrastructure
@@ -546,6 +546,23 @@ tmpfs and wires the `child_exit` hook so scraped values aggregate across
 workers. Note: with worker recycling (`--max-requests`) per-process metric files
 accumulate in that dir; being tmpfs-backed it clears on container restart —
 raise `--max-requests` or add a periodic sweep only if it ever grows.
+
+## API keys
+
+Without a key, requests are limited to 50/hour per IP. An operator can issue API
+keys with their own per-minute limit. Keys are created in the [admin
+panel](#admin-panel-optional) (**API keys → Add**); the secret is shown **once**
+at creation, and only its SHA-256 hash is stored.
+
+```bash
+curl -H "Authorization: Bearer snk_..." "http://localhost:8100/v1/wit/hot-take/?q=tabs"
+```
+
+- A request with no `Authorization` header is anonymous (per-IP limit).
+- A key that is unknown, revoked or expired gets `401` (`invalid_api_key`). It is
+  never downgraded to anonymous access.
+- Over the key's `rate_per_minute` you get `429` (`rate_limited`) with a `Retry-After` header.
+- Revoke a key from the admin list (**Revoke selected keys**) to cut access at once.
 
 ## Admin panel (optional)
 

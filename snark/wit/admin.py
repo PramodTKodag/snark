@@ -1,9 +1,9 @@
 from base.admin import snark_admin_site
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.core.cache import cache
 
 from .maintenance import prune_response_logs
-from .models import Persona, ResponseLog
+from .models import ApiKey, Persona, ResponseLog
 from .services import persona_cache_key
 
 
@@ -104,3 +104,44 @@ class ResponseLogAdmin(admin.ModelAdmin):
     def prune_90(self, request, queryset):
         count = prune_response_logs(90)
         self.message_user(request, f"Pruned {count} log(s) older than 90 days.")
+
+
+@admin.register(ApiKey, site=snark_admin_site)
+class ApiKeyAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "prefix",
+        "status",
+        "rate_per_minute",
+        "expires_at",
+        "last_used_at",
+    )
+    list_filter = ("is_active",)
+    search_fields = ("name", "prefix")
+    fields = (
+        "name",
+        "rate_per_minute",
+        "expires_at",
+        "is_active",
+        "prefix",
+        "last_used_at",
+        "created_at",
+    )
+    readonly_fields = ("prefix", "last_used_at", "created_at")
+    actions = ("revoke",)
+
+    def save_model(self, request, obj, form, change):
+        raw = None if change else obj.assign_new_secret()
+        super().save_model(request, obj, form, change)
+        if raw:
+            self.message_user(
+                request,
+                f"API key created for '{obj.name}'. It is shown only once, "
+                f"copy it now: {raw}",
+                level=messages.WARNING,
+            )
+
+    @admin.action(description="Revoke selected keys")
+    def revoke(self, request, queryset):
+        count = queryset.update(is_active=False)
+        self.message_user(request, f"Revoked {count} key(s).")
