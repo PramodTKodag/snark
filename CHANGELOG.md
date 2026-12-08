@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Added
 
 - `snark-mcp` 0.2.0: set `SNARK_API_KEY` to send an API key as a Bearer token. The key is only sent over HTTPS (or to localhost), and a rejected, rate-limited or over-budget key is reported with its reason and retry time
@@ -118,6 +120,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Docker setup with dev and prod profiles
 - CI pipeline with linting (Black, isort, Flake8) and testing (pytest)
 
+[0.5.0]: https://github.com/PramodTKodag/snark/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/PramodTKodag/snark/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/PramodTKodag/snark/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/PramodTKodag/snark/compare/v0.2.0...v0.3.0
