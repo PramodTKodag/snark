@@ -571,3 +571,19 @@ class TestNativeClientsIgnoreAmbientEnvironment:
             api._http_options.base_url == "https://generativelanguage.googleapis.com/"
         )
         assert not api._httpx_client._mounts
+
+
+class TestClaudeClientLimits:
+    @patch("anthropic.Anthropic")
+    def test_requests_time_out_instead_of_waiting_minutes(self, mock_anthropic_cls):
+        ClaudeProvider(claude_spec(), "test-key")
+
+        kwargs = mock_anthropic_cls.call_args.kwargs
+        assert kwargs["timeout"].read == 30.0
+        assert kwargs["timeout"].connect == 5.0
+
+    @patch("anthropic.Anthropic")
+    def test_a_stalled_call_is_retried_once_at_most(self, mock_anthropic_cls):
+        ClaudeProvider(claude_spec(), "test-key")
+
+        assert mock_anthropic_cls.call_args.kwargs["max_retries"] == 1

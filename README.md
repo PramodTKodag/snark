@@ -571,6 +571,7 @@ curl -H "Authorization: Bearer snk_..." "http://localhost:8100/v1/wit/hot-take/?
 - `DAILY_BUDGET_USD` caps the whole deployment per UTC day. When it is spent, everyone, anonymous callers included, gets `503` (`daily_budget_exhausted`) until the next UTC day.
 - Spend is an **estimate** from token usage and model prices (see [Admin panel](#admin-panel-optional)); cached responses cost nothing. A request is checked before it runs and its cost is added after, so a caller can overshoot a cap by one request (a batch counts per item).
 - If spend can't be read (cache down), requests get `503` (`budget_unavailable`) instead of risking overspend.
+- If the cache store (Redis) is down, requests get `503` (`cache_unavailable`, with `Retry-After`) rather than being served without rate limits or spend caps.
 - Revoke a key from the admin list (**Revoke selected keys**) to cut access at once.
 
 ## Admin panel (optional)
