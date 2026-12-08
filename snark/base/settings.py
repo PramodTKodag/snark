@@ -1,7 +1,7 @@
 """
 Django settings for snark — AI-Powered Humor & Utility API.
 
-Public service with IP-based rate limiting only. No authentication required.
+Anonymous use is rate limited per IP; optional API keys add per-key limits and budgets.
 """
 
 from decimal import Decimal
@@ -30,7 +30,7 @@ API_PREFIX = f"{API_VERSION}/{API_NAMESPACE}"
 
 # NOTE: django.contrib.auth/sessions/messages are retained intentionally — they
 # are required by the Django admin, which operators use to manage Persona rows.
-# The public API itself uses no authentication (DEFAULT_AUTHENTICATION_CLASSES=[]).
+# API keys are optional and enabled per view (wit.authentication), so the default is none.
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",

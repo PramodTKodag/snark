@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Redis outage now returns `503` with `{"error": ..., "code": "cache_unavailable"}` and a `Retry-After` header instead of an opaque `500`. Requests are refused rather than served without rate limits or spend caps
 - Claude requests time out after 30 seconds (5 to connect) with one retry, instead of the SDK's 10 minute default, so one stalled call can no longer hold a worker and the next provider is tried sooner
+- README no longer points to a free public API or public instance (there is none), no longer says no API keys are used, and lists every MCP tool, including `snark_rate_anything` and `snark_roast_url`
 
 ## [0.5.0] - 2026-12-08
 
