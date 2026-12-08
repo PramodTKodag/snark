@@ -12,6 +12,13 @@ logger = logging.getLogger(__name__)
 API_BASE_URL = "https://api.anthropic.com"
 CUSTOM_HEADERS_ENV = "ANTHROPIC_CUSTOM_HEADERS"
 
+# The SDK default is a 10 minute timeout, which lets one stalled call hold a
+# worker for minutes. Replies are short, so fail fast and let the registry fall
+# back to the next provider. One retry bounds the worst case near a minute.
+REQUEST_TIMEOUT_SECONDS = 30.0
+CONNECT_TIMEOUT_SECONDS = 5.0
+MAX_RETRIES = 1
+
 
 class ClaudeProvider(SpecBackedProvider):
     """Anthropic Claude provider, built from a ``ProviderSpec``.
@@ -42,6 +49,10 @@ class ClaudeProvider(SpecBackedProvider):
         self._client = anthropic.Anthropic(
             api_key=api_key,
             base_url=API_BASE_URL,
+            timeout=anthropic.Timeout(
+                REQUEST_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS
+            ),
+            max_retries=MAX_RETRIES,
             default_headers={
                 # The SDK adds these from ANTHROPIC_CUSTOM_HEADERS unless told
                 # to omit them; Omit() keeps the environment off the wire.
