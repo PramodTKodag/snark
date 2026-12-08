@@ -1,6 +1,14 @@
+import hashlib
+import secrets
 import uuid
 
+from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils import timezone
+
+API_KEY_PREFIX = "snk_"
+# Characters of the secret kept in clear so an operator can recognise a key.
+API_KEY_VISIBLE_LENGTH = 8
 
 
 class Persona(models.Model):
@@ -73,3 +81,65 @@ class GenerationEvent(models.Model):
 
     def __str__(self):
         return f"{self.provider_name} {'ok' if self.success else 'fail'} @ {self.created_at}"
+
+
+class ApiKey(models.Model):
+    """A credential for the API, issued by an operator.
+
+    Only the SHA-256 digest of the secret is stored; the secret itself is shown
+    once at creation. The secret is 256 bits of randomness, so a plain digest is
+    enough — there is nothing to brute-force.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=100, help_text="Who or what this key is for.")
+    prefix = models.CharField(max_length=API_KEY_VISIBLE_LENGTH, editable=False)
+    key_hash = models.CharField(max_length=64, unique=True, editable=False)
+    is_active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True, editable=False)
+    rate_per_minute = models.PositiveIntegerField(
+        default=60, validators=[MinValueValidator(1)]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # DRF treats the object returned by an authenticator as the request user.
+    # Marking it authenticated keeps anonymous per-IP throttling off key holders.
+    is_authenticated = True
+
+    class Meta:
+        db_table = "api_keys"
+
+    def __str__(self):
+        return f"{self.name} ({self.prefix}…)"
+
+    @staticmethod
+    def hash_secret(raw):
+        return hashlib.sha256(raw.encode()).hexdigest()
+
+    def assign_new_secret(self):
+        """Set a fresh secret on this key and return it. It cannot be read again."""
+        raw = API_KEY_PREFIX + secrets.token_urlsafe(32)
+        self.prefix = raw[:API_KEY_VISIBLE_LENGTH]
+        self.key_hash = self.hash_secret(raw)
+        return raw
+
+    @classmethod
+    def issue(cls, **fields):
+        """Create and save a key. Returns ``(key, secret)``."""
+        key = cls(**fields)
+        raw = key.assign_new_secret()
+        key.save()
+        return key, raw
+
+    def is_usable(self, now=None):
+        now = now or timezone.now()
+        return self.is_active and (self.expires_at is None or self.expires_at > now)
+
+    @property
+    def status(self):
+        if not self.is_active:
+            return "revoked"
+        if not self.is_usable():
+            return "expired"
+        return "active"

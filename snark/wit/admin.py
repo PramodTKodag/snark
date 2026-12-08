@@ -1,9 +1,11 @@
 from base.admin import snark_admin_site
 from django.contrib import admin
 from django.core.cache import cache
+from django.template.response import TemplateResponse
+from django.utils.cache import add_never_cache_headers, patch_cache_control
 
 from .maintenance import prune_response_logs
-from .models import Persona, ResponseLog
+from .models import ApiKey, Persona, ResponseLog
 from .services import persona_cache_key
 
 
@@ -104,3 +106,62 @@ class ResponseLogAdmin(admin.ModelAdmin):
     def prune_90(self, request, queryset):
         count = prune_response_logs(90)
         self.message_user(request, f"Pruned {count} log(s) older than 90 days.")
+
+
+@admin.register(ApiKey, site=snark_admin_site)
+class ApiKeyAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "prefix",
+        "status",
+        "rate_per_minute",
+        "expires_at",
+        "last_used_at",
+    )
+    list_filter = ("is_active",)
+    search_fields = ("name", "prefix")
+    fields = (
+        "name",
+        "rate_per_minute",
+        "expires_at",
+        "is_active",
+        "prefix",
+        "last_used_at",
+        "created_at",
+    )
+    readonly_fields = ("prefix", "last_used_at", "created_at")
+    actions = ("revoke",)
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.new_secret = obj.assign_new_secret()
+        super().save_model(request, obj, form, change)
+
+    def response_add(self, request, obj, post_url_continue=None):
+        """Show a new key's secret on its own page, rendered in this response.
+
+        Nothing is stored or redirected through, so the secret exists only in
+        this one response and cannot be shown again.
+        """
+        secret = getattr(obj, "new_secret", None)
+        if not secret:
+            return super().response_add(request, obj, post_url_continue)
+        response = TemplateResponse(
+            request,
+            "admin/wit/apikey/key_created.html",
+            {
+                **self.admin_site.each_context(request),
+                "opts": self.opts,
+                "title": "API key created",
+                "api_key": obj,
+                "secret": secret,
+            },
+        )
+        add_never_cache_headers(response)
+        patch_cache_control(response, no_store=True)
+        return response
+
+    @admin.action(description="Revoke selected keys")
+    def revoke(self, request, queryset):
+        count = queryset.update(is_active=False)
+        self.message_user(request, f"Revoked {count} key(s).")
