@@ -1,7 +1,6 @@
 .PHONY: help up down build logs test test-cov format lint migrate makemigrations seed shell \
 	mcp-install mcp mcp-http mcp-inspect mcp-test \
-	ensure-admin admin prune-logs update-pricing \
-	migrate-docker makemigrations-docker update-pricing-docker
+	ensure-admin admin prune-logs update-pricing
 
 # snark-mcp config. SNARK_API_URL defaults to the port snark runs on (WIT_PORT
 # from .env, else 8100). Override on the command line, e.g.
@@ -12,10 +11,14 @@ SNARK_API_URL ?= http://localhost:$(WIT_PORT)
 MCP_PORT ?= 8000
 DAYS ?= 90
 
-# Run manage.py inside the already-running dev container (needs `make up`).
-# The *-docker targets use this so migrations/commands hit the live DB without
-# a Python toolchain on the host.
-DC_MANAGE := docker compose --profile dev exec -T -w /app/snark wit-dev python manage.py
+# Project commands run inside the dev container, so no Python toolchain is
+# needed on the host. Start it first with `make up`.
+#   DC_EXEC  non-interactive (CI-style output, safe to pipe)
+#   DC_TTY   interactive (prompts, shells)
+DC := docker compose --profile dev
+DC_EXEC := $(DC) exec -T -w /app/snark wit-dev
+DC_TTY := $(DC) exec -w /app/snark wit-dev
+DC_MANAGE := $(DC_EXEC) python manage.py
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
@@ -32,50 +35,41 @@ build: ## Build Docker image
 logs: ## Tail container logs
 	docker compose --profile dev logs -f
 
-test: ## Run tests with pytest
-	cd snark && python -m pytest -v
+test: ## Run tests with pytest (in the dev container)
+	$(DC_EXEC) python -m pytest -v
 
-test-cov: ## Run tests with coverage
-	cd snark && python -m pytest --cov=wit --cov-report=term-missing -v
+test-cov: ## Run tests with coverage (in the dev container)
+	$(DC_EXEC) python -m pytest --cov=wit --cov-report=term-missing -v
 
-format: ## Format code with black + isort
-	cd snark && black . && isort .
+format: ## Format code with black + isort (in the dev container)
+	$(DC_EXEC) sh -c "black . && isort ."
 
-lint: ## Run flake8 linter
-	flake8 snark
+lint: ## Run flake8 linter (in the dev container)
+	$(DC) exec -T -w /app wit-dev flake8 snark
 
-migrate: ## Run Django migrations
-	cd snark && python manage.py migrate
-
-migrate-docker: ## Apply all migrations inside the running dev container
+migrate: ## Apply all migrations (in the dev container)
 	$(DC_MANAGE) migrate
 
-makemigrations: ## Generate Django migrations
-	cd snark && python manage.py makemigrations wit
-
-makemigrations-docker: ## Generate wit migrations inside the running dev container
+makemigrations: ## Generate wit migrations (in the dev container)
 	$(DC_MANAGE) makemigrations wit
 
 seed: ## Seed personas
-	cd snark && python manage.py seed_personas
+	$(DC_MANAGE) seed_personas
 
 ensure-admin: ## Create/update admin superuser from ADMIN_* env vars
-	cd snark && python manage.py ensure_admin
+	$(DC_MANAGE) ensure_admin
 
 admin: ## Create an admin superuser interactively
-	cd snark && python manage.py createsuperuser
+	$(DC_TTY) python manage.py createsuperuser
 
 prune-logs: ## Delete response logs older than DAYS (default 90)
-	cd snark && python manage.py prune_logs --days $(DAYS)
+	$(DC_MANAGE) prune_logs --days $(DAYS)
 
 update-pricing: ## Refresh wit/pricing_data.json from LiteLLM's model cost map
-	cd snark && python manage.py update_pricing
-
-update-pricing-docker: ## Refresh the vendored pricing map inside the running dev container
 	$(DC_MANAGE) update_pricing
 
 shell: ## Django shell
-	cd snark && python manage.py shell
+	$(DC_TTY) python manage.py shell
 
 # --- snark-mcp (MCP server) -------------------------------------------------
 # Auto-creates the venv on first use of any mcp target.

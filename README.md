@@ -372,6 +372,8 @@ Ollama needs no API key. To use a different model, change `model` to one you hav
 
 ## Development
 
+These commands run inside the dev container, so the host needs no Python. Start it first with `make up`.
+
 ```bash
 # Run tests
 make test
