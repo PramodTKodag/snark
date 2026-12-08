@@ -50,7 +50,7 @@ GOLDEN_CASES: tuple[EvalCase, ...] = (
         user_input="my startup idea: Uber for dogs",
         must_start_with=r"RATING: \d+(\.\d+)?/10",
         max_sentences=3,
-        must_mention=("dog", "uber", "startup"),
+        must_mention=("dog", "paw", "tail", "pup", "uber", "ride", "startup"),
         banned=STOCK_FILLER,
     ),
     EvalCase(

@@ -28,11 +28,11 @@ class Command(BaseCommand):
             if failures:
                 failed += 1
                 self.stdout.write(self.style.ERROR(f"FAIL {label}"))
-                self.stdout.write(f"     {result['response']}")
-                for failure in failures:
-                    self.stdout.write(f"     - {failure}")
             else:
                 self.stdout.write(self.style.SUCCESS(f"PASS {label}"))
+            self.stdout.write(f"     {result['response']}")
+            for failure in failures:
+                self.stdout.write(f"     - {failure}")
 
         self.stdout.write(f"{len(cases) - failed}/{len(cases)} cases passed")
         if failed:
