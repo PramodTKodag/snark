@@ -6,11 +6,14 @@ message suitable for showing to an LLM.
 """
 
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import httpx
 
 from .config import API_PREFIX, REQUEST_TIMEOUT, api_base_url
+from .config import api_key as configured_api_key
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 class SnarkAPIError(Exception):
@@ -29,9 +32,28 @@ def _require_text(value: str, field: str) -> str:
 
 
 class SnarkClient:
-    def __init__(self, base_url: str | None = None, timeout: float = REQUEST_TIMEOUT):
+    def __init__(
+        self,
+        base_url: str | None = None,
+        timeout: float = REQUEST_TIMEOUT,
+        api_key: str | None = None,
+    ):
         self._base_url = (base_url or api_base_url()).rstrip("/")
         self._timeout = timeout
+        self._api_key = api_key if api_key is not None else configured_api_key()
+
+    def _headers(self) -> dict:
+        """Request headers; the API key goes out only over a safe connection."""
+        headers = {"Accept": "application/json"}
+        if self._api_key:
+            parts = urlsplit(self._base_url)
+            if parts.scheme != "https" and parts.hostname not in _LOCAL_HOSTS:
+                raise SnarkAPIError(
+                    "Refusing to send SNARK_API_KEY over plain HTTP to "
+                    f"{parts.hostname}. Use an https:// SNARK_API_URL."
+                )
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
 
     def _url(self, path: str) -> str:
         return f"{self._base_url}/{API_PREFIX}/{path}"
@@ -56,6 +78,14 @@ class SnarkClient:
                 message = ""
         if not message:
             message = f"HTTP {resp.status_code}"
+        if resp.status_code == 401:
+            message = (
+                f"{message}. Check that SNARK_API_KEY is set to a valid key that "
+                "has not been revoked or expired."
+            )
+        retry_after = resp.headers.get("retry-after")
+        if retry_after and resp.status_code in (429, 503):
+            message = f"{message} (retry after {retry_after}s)"
         raise SnarkAPIError(
             f"Snark API error ({resp.status_code}): {message}", resp.status_code
         )
@@ -66,7 +96,7 @@ class SnarkClient:
                 resp = await client.get(
                     self._url(path),
                     params=self._params(params or {}),
-                    headers={"Accept": "application/json"},
+                    headers=self._headers(),
                 )
         except httpx.RequestError as exc:
             raise SnarkAPIError(
@@ -80,7 +110,7 @@ class SnarkClient:
                 resp = await client.post(
                     self._url(path),
                     json=body,
-                    headers={"Accept": "application/json"},
+                    headers=self._headers(),
                 )
         except httpx.RequestError as exc:
             raise SnarkAPIError(

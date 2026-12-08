@@ -1,5 +1,7 @@
 import importlib
 
+import pytest
+
 from snark_mcp import config
 
 
@@ -18,3 +20,21 @@ def test_constants_present():
     assert config.REQUEST_TIMEOUT > 0
     assert config.MAX_RESPONSE_CHARS > 0
     importlib.import_module("snark_mcp")  # package imports cleanly
+
+
+def test_api_key_is_read_from_the_environment(monkeypatch):
+    from snark_mcp.config import api_key
+
+    monkeypatch.setenv("SNARK_API_KEY", "  snk_abc123  ")
+    assert api_key() == "snk_abc123"
+
+
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_api_key_is_none_when_unset_or_blank(monkeypatch, value):
+    from snark_mcp.config import api_key
+
+    if value is None:
+        monkeypatch.delenv("SNARK_API_KEY", raising=False)
+    else:
+        monkeypatch.setenv("SNARK_API_KEY", value)
+    assert api_key() is None

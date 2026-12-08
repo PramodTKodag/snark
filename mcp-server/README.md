@@ -157,6 +157,26 @@ SNARK_API_URL=http://localhost:8100 mcp-server/.venv/bin/snark-mcp --http     # 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SNARK_API_URL` | `http://localhost:8100` | Base URL of the Snark REST API |
+| `SNARK_API_KEY` | — | API key (`snk_...`) issued by the instance operator, sent as `Authorization: Bearer`. Optional |
+
+### API keys
+
+A Snark instance can issue API keys with their own rate limit and monthly
+spend cap. Without a key, the instance's anonymous per-IP limit applies. To use
+one, add it to the server's environment in your client config:
+
+```bash
+claude mcp add snark \
+  -e SNARK_API_URL=https://snark.example.com \
+  -e SNARK_API_KEY=snk_... \
+  -- uvx snark-mcp
+```
+
+The same `SNARK_API_KEY` entry goes in the `env` block of the Claude Desktop and
+Cursor configs above. The key is only ever sent to `SNARK_API_URL`, and the
+server refuses to send it over plain `http://` to anything but `localhost`. If
+the key is rejected, expired or over its budget, the tool returns that reason
+so the model can tell you.
 
 ## Testing
 
