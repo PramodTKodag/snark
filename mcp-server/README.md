@@ -17,10 +17,12 @@ package just exposes a curated set of endpoints as MCP tools.
 |------|--------------|
 | `snark_roast` | Roast a person by name |
 | `snark_roast_github` | Roast a public GitHub profile |
+| `snark_roast_url` | Roast a web page by URL |
 | `snark_hot_take` | Spicy opinion on a topic |
 | `snark_commit_message` | Honest git commit message |
 | `snark_reply` | Sarcastic reply to a post |
 | `snark_worth_it` | "Is it worth it?" verdict |
+| `snark_rate_anything` | Rate anything out of 10 |
 | `snark_wit` | Any persona by slug (use `snark_list_personas` to discover them) |
 | `snark_list_personas` | List the available personas |
 
