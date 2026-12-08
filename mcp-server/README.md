@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.PramodTKodag/snark -->
+
 # snark-mcp
 
 An [MCP](https://modelcontextprotocol.io) server for the **Snark** humor API —
