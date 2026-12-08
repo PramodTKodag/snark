@@ -2,6 +2,7 @@ import hashlib
 import secrets
 import uuid
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -83,6 +84,10 @@ class GenerationEvent(models.Model):
         return f"{self.provider_name} {'ok' if self.success else 'fail'} @ {self.created_at}"
 
 
+def default_monthly_budget_usd():
+    return settings.API_KEY_DEFAULT_MONTHLY_BUDGET_USD
+
+
 class ApiKey(models.Model):
     """A credential for the API, issued by an operator.
 
@@ -100,6 +105,13 @@ class ApiKey(models.Model):
     last_used_at = models.DateTimeField(null=True, blank=True, editable=False)
     rate_per_minute = models.PositiveIntegerField(
         default=60, validators=[MinValueValidator(1)]
+    )
+    monthly_budget_usd = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=default_monthly_budget_usd,
+        validators=[MinValueValidator(0)],
+        help_text="Estimated USD this key may spend per calendar month (UTC).",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -4,6 +4,7 @@ Django settings for snark — AI-Powered Humor & Utility API.
 Public service with IP-based rate limiting only. No authentication required.
 """
 
+from decimal import Decimal
 from pathlib import Path
 
 from decouple import config
@@ -315,6 +316,15 @@ CORS_ALLOW_CREDENTIALS = False
 # login by accident). When enabling on an internet-facing host, set ADMIN_URL to
 # a non-guessable path and keep the admin behind a reverse proxy / IP allowlist.
 ADMIN_ENABLED = config("ADMIN_ENABLED", default=False, cast=bool)
+
+# --- Spend caps (USD) --------------------------------------------------------
+# Estimated from token usage and model prices. A new API key's monthly budget
+# defaults to this; each key can be given its own in the admin.
+API_KEY_DEFAULT_MONTHLY_BUDGET_USD = config(
+    "API_KEY_DEFAULT_MONTHLY_BUDGET_USD", default="5", cast=Decimal
+)
+# Whole-deployment cap per UTC day, anonymous callers included. 0 = no cap.
+DAILY_BUDGET_USD = config("DAILY_BUDGET_USD", default="0", cast=Decimal)
 ADMIN_URL = config(
     "ADMIN_URL", default="admin/"
 )  # no leading slash; keep trailing slash

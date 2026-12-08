@@ -6,7 +6,7 @@ import time
 from django.conf import settings
 from django.core.cache import cache
 
-from . import metrics, pricing, privacy
+from . import metrics, pricing, privacy, spend
 from .constants import ALLOWED_LENGTHS, ALLOWED_MOODS
 from .models import GenerationEvent, Persona, ResponseLog
 from .providers import ProviderRegistry
@@ -72,6 +72,14 @@ class WitService:
             model_name=ai_response.model,
         )
 
+        cost_usd = pricing.request_cost(
+            ai_response.provider,
+            ai_response.model,
+            ai_response.input_tokens,
+            ai_response.output_tokens,
+        )
+        spend.record(cost_usd)
+
         # One structured, machine-parseable event per generation (Loki/Grafana).
         # INFO and privacy-safe: carries usage/cost metadata, never raw input.
         logger.info(
@@ -85,12 +93,7 @@ class WitService:
                 "output_tokens": ai_response.output_tokens,
                 "tokens": ai_response.tokens_used,
                 "latency_ms": ai_response.latency_ms,
-                "cost_usd": pricing.request_cost(
-                    ai_response.provider,
-                    ai_response.model,
-                    ai_response.input_tokens,
-                    ai_response.output_tokens,
-                ),
+                "cost_usd": cost_usd,
                 "streamed": False,
             },
         )
@@ -214,6 +217,10 @@ class WitService:
                 provider_name=provider.name,
                 model_name=model_name,
             )
+            cost_usd = pricing.request_cost(
+                provider.name, model_name, input_tokens, output_tokens
+            )
+            spend.record(cost_usd)
             # Structured per-generation event (streamed path); see generate().
             logger.info(
                 "generation",
@@ -226,9 +233,7 @@ class WitService:
                     "output_tokens": output_tokens,
                     "tokens": input_tokens + output_tokens,
                     "latency_ms": latency_ms,
-                    "cost_usd": pricing.request_cost(
-                        provider.name, model_name, input_tokens, output_tokens
-                    ),
+                    "cost_usd": cost_usd,
                     "streamed": True,
                 },
             )

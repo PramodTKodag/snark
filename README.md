@@ -415,6 +415,8 @@ Most configuration is via environment variables; AI providers are configured in 
 | `GUNICORN_THREADS` | `8` | Threads per worker; threads serve concurrent streams (prod only) |
 | `MAX_CONCURRENT_STREAMS` | `6` | Max concurrent SSE streams per worker; excess get a `503` (`stream_capacity`). `0` disables the cap |
 | `ADMIN_ENABLED` | `False` | Enable the opt-in Django admin UI |
+| `API_KEY_DEFAULT_MONTHLY_BUDGET_USD` | `5` | Monthly USD budget given to a new [API key](#api-keys) (editable per key in the admin) |
+| `DAILY_BUDGET_USD` | `0` | Daily USD cap for the whole deployment, anonymous callers included. `0` = no cap |
 | `ADMIN_URL` | `admin/` | Path the admin mounts at when enabled (change it) |
 | `ADMIN_USERNAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Optional superuser auto-bootstrap on startup |
 | `RESPONSE_LOG_RETENTION_DAYS` | `30` | Days to keep raw request logs (`ResponseLog`); `0` keeps them forever |
@@ -563,6 +565,10 @@ curl -H "Authorization: Bearer snk_..." "http://localhost:8100/v1/wit/hot-take/?
 - A key that is unknown, revoked or expired gets `401` (`invalid_api_key`). It is
   never downgraded to anonymous access.
 - Over the key's `rate_per_minute` you get `429` (`rate_limited`) with a `Retry-After` header.
+- Each key has a **monthly USD budget** (default `API_KEY_DEFAULT_MONTHLY_BUDGET_USD`, editable per key). Once spent, the key gets `429` (`budget_exceeded`) with a `Retry-After` until the next UTC month.
+- `DAILY_BUDGET_USD` caps the whole deployment per UTC day. When it is spent, everyone, anonymous callers included, gets `503` (`daily_budget_exhausted`) until the next UTC day.
+- Spend is an **estimate** from token usage and model prices (see [Admin panel](#admin-panel-optional)); cached responses cost nothing. A request is checked before it runs and its cost is added after, so a caller can overshoot a cap by one request (a batch counts per item).
+- If spend can't be read (cache down), requests get `503` (`budget_unavailable`) instead of risking overspend.
 - Revoke a key from the admin list (**Revoke selected keys**) to cut access at once.
 
 ## Admin panel (optional)

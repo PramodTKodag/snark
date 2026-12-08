@@ -14,6 +14,7 @@ from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import spend
 from .authentication import ApiKeyAuthentication
 from .constants import ALLOWED_MOODS
 from .docs import (
@@ -60,7 +61,7 @@ from .github import (
     build_roast_context,
     fetch_profile,
 )
-from .models import Persona
+from .models import ApiKey, Persona
 from .og_extract import build_roast_context as build_url_roast_context
 from .og_extract import extract_summary
 from .providers.base import ProviderError
@@ -106,6 +107,19 @@ def _get_version():
 THROTTLES = [WitAnonThrottle, ApiKeyRateThrottle]
 
 
+class SpendGuardMixin:
+    """Refuse a request when its spend cap is used up; charge it to its key.
+
+    Runs after authentication and throttling, so ``request.auth`` is known.
+    """
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        api_key = request.auth if isinstance(request.auth, ApiKey) else None
+        spend.bind(api_key)
+        spend.check(api_key)
+
+
 class EventStreamRenderer(BaseRenderer):
     """Advertises text/event-stream so DRF content negotiation accepts SSE
     clients (which send ``Accept: text/event-stream``). The streaming view
@@ -123,7 +137,7 @@ class EventStreamRenderer(BaseRenderer):
         return json.dumps(data).encode()
 
 
-class BaseWitView(APIView):
+class BaseWitView(SpendGuardMixin, APIView):
     authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
     throttle_classes = THROTTLES
@@ -975,7 +989,7 @@ class StatsView(APIView):
     request=ReplyRequestSerializer,
     responses={200: WitResponseSerializer},
 )
-class ReplyView(APIView):
+class ReplyView(SpendGuardMixin, APIView):
     authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
     throttle_classes = THROTTLES
@@ -1035,7 +1049,7 @@ class ReplyView(APIView):
     request=BatchRequestSerializer,
     responses={200: BatchResponseSerializer},
 )
-class BatchView(APIView):
+class BatchView(SpendGuardMixin, APIView):
     authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
     throttle_classes = THROTTLES
