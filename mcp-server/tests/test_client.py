@@ -127,15 +127,53 @@ async def test_network_error_raises_snark_api_error():
 
 @respx.mock
 async def test_html_error_body_is_not_dumped():
-    # An unrouted slug returns Django's HTML 404 page, not JSON. The whole page
+    # An unrouted path returns Django's HTML 404 page, not JSON. The whole page
     # must not end up in the error message — just the status.
-    respx.get(f"{BASE}/v1/wit/does-not-exist/").mock(
+    respx.get(f"{BASE}/v1/wit/personas/").mock(
         return_value=httpx.Response(
             404, html="<!DOCTYPE html><html><body>Page not found (404)</body></html>"
         )
     )
     with pytest.raises(SnarkAPIError) as exc:
-        await _client().wit("does-not-exist")
+        await _client().list_personas()
     msg = str(exc.value)
     assert "HTTP 404" in msg
     assert "DOCTYPE" not in msg and "<html" not in msg
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+async def test_roast_rejects_blank_name_without_calling_api(blank):
+    with respx.mock(assert_all_called=False) as router:
+        route = router.get(url__startswith=BASE)
+        with pytest.raises(SnarkAPIError, match="name"):
+            await _client().roast(blank)
+    assert not route.called
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+async def test_roast_github_rejects_blank_username_without_calling_api(blank):
+    with respx.mock(assert_all_called=False) as router:
+        route = router.get(url__startswith=BASE)
+        with pytest.raises(SnarkAPIError, match="username"):
+            await _client().roast_github(blank)
+    assert not route.called
+
+
+@respx.mock
+async def test_wit_unknown_persona_gives_actionable_error():
+    respx.get(f"{BASE}/v1/wit/does-not-exist/").mock(
+        return_value=httpx.Response(404, text="<html>Not found</html>", headers={"content-type": "text/html"})
+    )
+    with pytest.raises(SnarkAPIError, match="snark_list_personas") as exc_info:
+        await _client().wit("does-not-exist")
+    assert "does-not-exist" in str(exc_info.value)
+    assert exc_info.value.status_code == 404
+
+
+@respx.mock
+async def test_wit_encodes_persona_slug():
+    route = respx.get(f"{BASE}/v1/wit/a%2F..%2Fb/").mock(
+        return_value=httpx.Response(200, json={"response": "r", "persona": "p", "cached": False})
+    )
+    await _client().wit("a/../b")
+    assert route.called

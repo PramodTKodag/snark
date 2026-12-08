@@ -16,6 +16,17 @@ from .config import API_PREFIX, REQUEST_TIMEOUT, api_base_url
 class SnarkAPIError(Exception):
     """The Snark API returned an error or could not be reached."""
 
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _require_text(value: str, field: str) -> str:
+    """Reject blank input before it becomes an empty URL path segment."""
+    if not value or not value.strip():
+        raise SnarkAPIError(f"`{field}` must not be empty.")
+    return value
+
 
 class SnarkClient:
     def __init__(self, base_url: str | None = None, timeout: float = REQUEST_TIMEOUT):
@@ -45,7 +56,9 @@ class SnarkClient:
                 message = ""
         if not message:
             message = f"HTTP {resp.status_code}"
-        raise SnarkAPIError(f"Snark API error ({resp.status_code}): {message}")
+        raise SnarkAPIError(
+            f"Snark API error ({resp.status_code}): {message}", resp.status_code
+        )
 
     async def _get(self, path: str, params: dict | None = None) -> Any:
         try:
@@ -76,16 +89,28 @@ class SnarkClient:
         return self._parse(resp)
 
     async def wit(self, persona, q="", mood=None, length=None, lang=None) -> dict:
-        return await self._get(
-            f"{persona}/", {"q": q, "mood": mood, "length": length, "lang": lang}
-        )
+        try:
+            return await self._get(
+                f"{quote(persona, safe='')}/",
+                {"q": q, "mood": mood, "length": length, "lang": lang},
+            )
+        except SnarkAPIError as exc:
+            if exc.status_code == 404:
+                raise SnarkAPIError(
+                    f"Unknown persona '{persona}'. "
+                    "Call snark_list_personas for the valid slugs.",
+                    404,
+                ) from exc
+            raise
 
     async def roast(self, name, mood=None, length=None, lang=None) -> dict:
+        _require_text(name, "name")
         return await self._get(
             f"roast/{quote(name, safe='')}/", {"mood": mood, "length": length, "lang": lang}
         )
 
     async def roast_github(self, username, mood=None, length=None, lang=None) -> dict:
+        _require_text(username, "username")
         return await self._get(
             f"roast-github/{quote(username, safe='')}/",
             {"mood": mood, "length": length, "lang": lang},
