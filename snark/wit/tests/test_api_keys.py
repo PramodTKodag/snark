@@ -234,7 +234,11 @@ class TestApiKeyAdmin:
         assert secret.startswith("snk_")
         assert secret in response.content.decode()
         assert key.key_hash == hashlib.sha256(secret.encode()).hexdigest()
-        assert "shown only once" in response.content.decode()
+        page = response.content.decode()
+        assert "shown only once" in page
+        # The secret and the curl example can each be copied; the way back is a button.
+        assert page.count('data-copy-target="') == 2
+        assert 'class="button" href=' in page
 
     def test_creating_a_key_does_not_leave_the_secret_in_messages(self):
         admin, request, key = self._create()
