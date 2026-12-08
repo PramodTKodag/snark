@@ -129,7 +129,9 @@ def test_cost_by_persona(persona_no, persona_roast, claude_priced_providers):
         input_tokens=1_000_000,
         output_tokens=1_000_000,
     )  # $4.00
-    _log(persona_roast, provider="ollama", tokens=500_000, input_tokens=500_000)  # $0.00
+    _log(
+        persona_roast, provider="ollama", tokens=500_000, input_tokens=500_000
+    )  # $0.00
     rows = stats.cost_by_persona()
     top = rows[0]
     assert top["slug"] == "say-no"
