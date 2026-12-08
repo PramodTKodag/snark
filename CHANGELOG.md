@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The default provider is now a local Ollama (`default: ollama`, fallback `ollama, gemini, claude`), which needs no API key
+- The vendored price map no longer includes Groq models, and `update_pricing` no longer fetches them
+
+### Removed
+
+- The bundled Groq entry in `config/providers.yaml`, `GROQ_API_KEY` from `.env.example` and the README, and every other Groq reference in code, tests and docs. Any OpenAI-compatible provider, Groq included, can still be added to your own `providers.yaml`; set `price` or `free` on it, since its prices are no longer in the vendored map
+
 ### Fixed
 
 - A Redis outage now returns `503` with `{"error": ..., "code": "cache_unavailable"}` and a `Retry-After` header instead of an opaque `500`. Requests are refused rather than served without rate limits or spend caps

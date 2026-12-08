@@ -112,7 +112,7 @@ class TestProviderStreamUsage:
         client.chat.completions.create.side_effect = fake_create
 
         provider = OpenAICompatibleProvider(
-            _spec(ProviderType.OPENAI_COMPATIBLE, "groq"), "k"
+            _spec(ProviderType.OPENAI_COMPATIBLE, "ollama"), "k"
         )
         out = list(provider.generate_stream("s", "u"))
 
@@ -183,7 +183,7 @@ class TestServiceStreaming:
     ):
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.model = "test-model"
         provider.generate_stream.return_value = iter(["No", " thanks"])
         mock_registry.get.return_value = provider
@@ -196,7 +196,7 @@ class TestServiceStreaming:
         assert events[-1] == {"persona": "The Refusal Artist", "done": True}
         log = ResponseLog.objects.get(persona=persona_no)
         assert log.response_text == "No thanks"
-        assert log.provider_name == "groq"
+        assert log.provider_name == "ollama"
         assert log.model_name == "test-model"
 
     @patch("wit.services.ProviderRegistry")
@@ -207,7 +207,7 @@ class TestServiceStreaming:
         settings.LOG_INPUT_MODE = "redacted"
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.model = "test-model"
         provider.generate_stream.return_value = iter(["No", " thanks"])
         mock_registry.get.return_value = provider

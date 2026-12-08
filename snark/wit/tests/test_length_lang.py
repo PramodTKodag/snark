@@ -51,9 +51,9 @@ class TestLengthOverridesMaxTokens:
         settings.PERSONA_MAX_TOKENS_FLOOR = 0
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.generate.return_value = AIResponse(
-            text="ok", tokens_used=1, model="m", provider="groq", latency_ms=1
+            text="ok", tokens_used=1, model="m", provider="ollama", latency_ms=1
         )
         mock_registry.get.return_value = provider
 
@@ -99,9 +99,9 @@ class TestLengthTokensConfigurable:
         settings.LENGTH_MAX_TOKENS = {"short": 999, "medium": 150, "long": 320}
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.generate.return_value = AIResponse(
-            text="ok", tokens_used=1, model="m", provider="groq", latency_ms=1
+            text="ok", tokens_used=1, model="m", provider="ollama", latency_ms=1
         )
         mock_registry.get.return_value = provider
 
@@ -121,9 +121,9 @@ class TestPersonaTokenFloor:
         settings.PERSONA_MAX_TOKENS_FLOOR = 500
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.generate.return_value = AIResponse(
-            text="ok", tokens_used=1, model="m", provider="groq", latency_ms=1
+            text="ok", tokens_used=1, model="m", provider="ollama", latency_ms=1
         )
         mock_registry.get.return_value = provider
 
@@ -140,9 +140,9 @@ class TestPersonaTokenFloor:
         settings.LENGTH_MAX_TOKENS = {"short": 60, "medium": 150, "long": 320}
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.generate.return_value = AIResponse(
-            text="ok", tokens_used=1, model="m", provider="groq", latency_ms=1
+            text="ok", tokens_used=1, model="m", provider="ollama", latency_ms=1
         )
         mock_registry.get.return_value = provider
 

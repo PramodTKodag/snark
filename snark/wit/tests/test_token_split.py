@@ -56,7 +56,7 @@ class TestProviderTokenSplit:
         client.chat.completions.create.return_value = resp
 
         result = OpenAICompatibleProvider(
-            _spec(ProviderType.OPENAI_COMPATIBLE, "groq"), "k"
+            _spec(ProviderType.OPENAI_COMPATIBLE, "ollama"), "k"
         ).generate("s", "u")
 
         assert result.input_tokens == 30

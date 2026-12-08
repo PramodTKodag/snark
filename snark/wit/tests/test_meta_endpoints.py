@@ -69,7 +69,7 @@ class TestStatsEndpoint:
                 response_text="roasted",
                 tokens_used=tokens,
                 latency_ms=5,
-                provider_name="groq",
+                provider_name="ollama",
                 model_name="test",
             )
         data = self.client.get("/v1/wit/stats/").json()

@@ -6,8 +6,8 @@ from wit.management.commands.update_pricing import extract
 class TestExtract:
     def test_keeps_only_wanted_providers_with_numeric_rates(self):
         raw = {
-            "groq/llama-3.3-70b-versatile": {
-                "litellm_provider": "groq",
+            "vertex_ai/gemini-2.0-flash": {
+                "litellm_provider": "vertex_ai",
                 "input_cost_per_token": 5e-7,
                 "output_cost_per_token": 8e-7,
             },
@@ -29,7 +29,7 @@ class TestExtract:
             "sample_spec": "not-a-dict",  # non-dict entry -> skipped
         }
         out = extract(raw)
-        assert out["groq/llama-3.3-70b-versatile"] == {"input": 5e-7, "output": 8e-7}
+        assert out["vertex_ai/gemini-2.0-flash"] == {"input": 5e-7, "output": 8e-7}
         assert "claude-haiku-4-5" in out
         assert "gpt-4o" not in out
         assert "gemini-broken" not in out

@@ -10,13 +10,13 @@ from wit.providers.config import (
 )
 
 VALID_FILE = """\
-default: groq
+default: hosted
 fallback: [gemini]
 providers:
-  groq:
+  hosted:
     type: openai_compatible
     url: https://api.example.com/v1
-    key: GROQ_API_KEY
+    key: HOSTED_API_KEY
     model: some/model
     extra_body:
       reasoning_effort: low
@@ -42,17 +42,17 @@ def write_config(tmp_path: Path, text: str) -> Path:
 def test_valid_file_loads(tmp_path):
     config = load_providers_config(write_config(tmp_path, VALID_FILE))
 
-    assert config.default == "groq"
+    assert config.default == "hosted"
     assert config.fallback == ("gemini",)
-    assert list(config.providers) == ["groq", "ollama", "gemini"]
-    groq = config.providers["groq"]
-    assert groq.type is ProviderType.OPENAI_COMPATIBLE
-    assert groq.model == "some/model"
-    assert groq.key_env == "GROQ_API_KEY"
-    assert groq.url == "https://api.example.com/v1"
-    assert groq.extra_body == {"reasoning_effort": "low"}
-    assert groq.price == (0.1, 0.5)
-    assert groq.free is False
+    assert list(config.providers) == ["hosted", "ollama", "gemini"]
+    hosted = config.providers["hosted"]
+    assert hosted.type is ProviderType.OPENAI_COMPATIBLE
+    assert hosted.model == "some/model"
+    assert hosted.key_env == "HOSTED_API_KEY"
+    assert hosted.url == "https://api.example.com/v1"
+    assert hosted.extra_body == {"reasoning_effort": "low"}
+    assert hosted.price == (0.1, 0.5)
+    assert hosted.free is False
     ollama = config.providers["ollama"]
     assert ollama.key_env is None
     assert ollama.free is True

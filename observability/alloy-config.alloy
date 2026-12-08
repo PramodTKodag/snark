@@ -1,7 +1,7 @@
 // Alloy pipeline: discover Docker containers, scrape their stdout/stderr,
 // and ship to Loki. Only low-cardinality labels (app, env, container) are
 // attached; high-cardinality fields stay in the JSON log line for LogQL
-// filtering (e.g. | json | provider="groq").
+// filtering (e.g. | json | provider="ollama").
 
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"

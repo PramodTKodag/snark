@@ -12,7 +12,7 @@ def _log(persona, age_days):
         persona=persona,
         input_text="",
         response_text="hi",
-        provider_name="groq",
+        provider_name="ollama",
         model_name="m",
     )
     # created_at is auto_now_add, so backdate it with an explicit update.
@@ -22,7 +22,7 @@ def _log(persona, age_days):
 
 
 def _event(persona, age_days):
-    event = GenerationEvent.objects.create(persona=persona, provider_name="groq")
+    event = GenerationEvent.objects.create(persona=persona, provider_name="ollama")
     old = timezone.now() - timedelta(days=age_days)
     GenerationEvent.objects.filter(pk=event.pk).update(created_at=old)
     return event

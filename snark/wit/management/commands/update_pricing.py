@@ -8,7 +8,7 @@ URL = (
     "https://raw.githubusercontent.com/BerriAI/litellm/main/"
     "model_prices_and_context_window.json"
 )
-WANT_PROVIDERS = {"groq", "gemini", "vertex_ai", "anthropic"}
+WANT_PROVIDERS = {"gemini", "vertex_ai", "anthropic"}
 OUT = Path(__file__).resolve().parents[2] / "pricing_data.json"
 
 
@@ -19,12 +19,7 @@ def extract(raw: dict) -> dict:
             continue
         prov = entry.get("litellm_provider", "")
         prefix = key.split("/")[0]
-        if prov in WANT_PROVIDERS or prefix in {
-            "groq",
-            "gemini",
-            "claude",
-            "anthropic",
-        }:
+        if prov in WANT_PROVIDERS or prefix in {"gemini", "claude", "anthropic"}:
             i = entry.get("input_cost_per_token")
             o = entry.get("output_cost_per_token")
             if isinstance(i, (int, float)) and isinstance(o, (int, float)):
