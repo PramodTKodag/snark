@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `run_evals` management command and `wit/evals.py`: golden humor cases checked against rules (required format, sentence cap, on-topic, no stock filler) using the configured provider
+
+### Changed
+
+- Roast, rate-anything, and worth-it persona prompts now ask for criteria and jokes specific to the subject instead of forcing name puns and stock cosmic/pizza metrics
+
+### Fixed
+
+- `snark-mcp`: a blank `name` or `username` is rejected with a clear message instead of a bare 404
+- `snark-mcp`: an unknown persona slug now says so and points to `snark_list_personas`; persona slugs are URL-encoded
+
 ## [0.4.1] - 2026-10-13
 
 ### Changed
