@@ -552,7 +552,8 @@ raise `--max-requests` or add a periodic sweep only if it ever grows.
 Without a key, requests are limited to 50/hour per IP. An operator can issue API
 keys with their own per-minute limit. Keys are created in the [admin
 panel](#admin-panel-optional) (**API keys → Add**); the secret is shown **once**
-at creation, and only its SHA-256 hash is stored.
+at creation on a one-time page with a Copy button, and only its SHA-256 hash is stored.
+In Swagger (`/v1/wit/swagger/`) click **Authorize** and paste the key to try requests with it.
 
 ```bash
 curl -H "Authorization: Bearer snk_..." "http://localhost:8100/v1/wit/hot-take/?q=tabs"

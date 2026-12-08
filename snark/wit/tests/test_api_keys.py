@@ -1,9 +1,11 @@
 import hashlib
+import uuid
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from base.admin import snark_admin_site
+from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.cookie import CookieStorage
 from django.core.cache import cache
 from django.test import RequestFactory
@@ -185,28 +187,67 @@ class TestApiKeyRateLimit:
 
 def _admin_request():
     request = RequestFactory().post("/")
+    request.user = get_user_model().objects.create_superuser(
+        username=f"admin-{uuid.uuid4().hex[:8]}", password="x" * 16
+    )
     setattr(request, "_messages", CookieStorage(request))
     return request
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("admin_urls")
 class TestApiKeyAdmin:
+    @pytest.fixture(autouse=True)
+    def _plain_static_storage(self, settings):
+        """Rendering admin pages needs no collectstatic manifest in tests."""
+        settings.STORAGES = {
+            **settings.STORAGES,
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+            },
+        }
+
     def _admin(self):
         return ApiKeyAdmin(ApiKey, snark_admin_site)
 
-    def test_creating_a_key_generates_a_secret_and_shows_it_once(self):
+    def _create(self, name="ci"):
         request = _admin_request()
-        key = ApiKey(name="ci")
+        admin = self._admin()
+        key = ApiKey(name=name)
+        admin.save_model(request, key, form=None, change=False)
+        return admin, request, key
 
-        self._admin().save_model(request, key, form=None, change=False)
+    def test_creating_a_key_stores_only_its_hash(self):
+        _, _, key = self._create()
 
         stored = ApiKey.objects.get(pk=key.pk)
         assert stored.prefix.startswith("snk_")
-        shown = [str(m) for m in request._messages]
-        assert len(shown) == 1
-        raw = shown[0].split()[-1]
-        assert raw.startswith("snk_")
-        assert stored.key_hash == hashlib.sha256(raw.encode()).hexdigest()
+        assert len(stored.key_hash) == 64
+
+    def test_creating_a_key_shows_the_secret_on_a_dedicated_page(self):
+        admin, request, key = self._create()
+
+        response = admin.response_add(request, key)
+        response.render()
+
+        secret = response.context_data["secret"]
+        assert secret.startswith("snk_")
+        assert secret in response.content.decode()
+        assert key.key_hash == hashlib.sha256(secret.encode()).hexdigest()
+        assert "shown only once" in response.content.decode()
+
+    def test_creating_a_key_does_not_leave_the_secret_in_messages(self):
+        admin, request, key = self._create()
+
+        response = admin.response_add(request, key)
+
+        secret = response.context_data["secret"]
+        assert all(secret not in str(m) for m in request._messages)
+
+    def test_the_created_page_is_not_cacheable(self):
+        admin, request, key = self._create()
+        response = admin.response_add(request, key)
+        assert "no-store" in response["Cache-Control"]
 
     def test_editing_a_key_does_not_change_its_secret(self):
         key, _ = ApiKey.issue(name="ci")

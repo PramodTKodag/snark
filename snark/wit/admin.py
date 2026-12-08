@@ -1,6 +1,8 @@
 from base.admin import snark_admin_site
-from django.contrib import admin, messages
+from django.contrib import admin
 from django.core.cache import cache
+from django.template.response import TemplateResponse
+from django.utils.cache import add_never_cache_headers, patch_cache_control
 
 from .maintenance import prune_response_logs
 from .models import ApiKey, Persona, ResponseLog
@@ -131,15 +133,33 @@ class ApiKeyAdmin(admin.ModelAdmin):
     actions = ("revoke",)
 
     def save_model(self, request, obj, form, change):
-        raw = None if change else obj.assign_new_secret()
+        if not change:
+            obj.new_secret = obj.assign_new_secret()
         super().save_model(request, obj, form, change)
-        if raw:
-            self.message_user(
-                request,
-                f"API key created for '{obj.name}'. It is shown only once, "
-                f"copy it now: {raw}",
-                level=messages.WARNING,
-            )
+
+    def response_add(self, request, obj, post_url_continue=None):
+        """Show a new key's secret on its own page, rendered in this response.
+
+        Nothing is stored or redirected through, so the secret exists only in
+        this one response and cannot be shown again.
+        """
+        secret = getattr(obj, "new_secret", None)
+        if not secret:
+            return super().response_add(request, obj, post_url_continue)
+        response = TemplateResponse(
+            request,
+            "admin/wit/apikey/key_created.html",
+            {
+                **self.admin_site.each_context(request),
+                "opts": self.opts,
+                "title": "API key created",
+                "api_key": obj,
+                "secret": secret,
+            },
+        )
+        add_never_cache_headers(response)
+        patch_cache_control(response, no_store=True)
+        return response
 
     @admin.action(description="Revoke selected keys")
     def revoke(self, request, queryset):

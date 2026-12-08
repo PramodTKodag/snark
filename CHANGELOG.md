@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- API keys: operators issue `snk_` keys in the admin; send them as `Authorization: Bearer`. Each key has its own per-minute rate limit, and only its SHA-256 hash is stored. An invalid, revoked or expired key returns `401 invalid_api_key` instead of falling back to anonymous access
+- API keys: operators issue `snk_` keys in the admin; send them as `Authorization: Bearer`. Each key has its own per-minute rate limit, and only its SHA-256 hash is stored. An invalid, revoked or expired key returns `401 invalid_api_key` instead of falling back to anonymous access. A new key's secret is shown once on a dedicated admin page, and the API key scheme appears in Swagger and ReDoc
 - `run_evals` management command and `wit/evals.py`: golden humor cases checked against rules (required format, sentence cap, on-topic, no stock filler) using the configured provider
 
 ### Changed

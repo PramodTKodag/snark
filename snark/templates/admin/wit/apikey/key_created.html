@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .key-created { max-width: 720px; }
+  .key-created .warn {
+    background: var(--message-warning-bg, #ffc); border: 1px solid #e0c000;
+    padding: 10px 14px; border-radius: 6px; margin-bottom: 18px;
+  }
+  .key-created .secret-row { display: flex; gap: 8px; align-items: stretch; }
+  .key-created .secret {
+    flex: 1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 15px; padding: 12px 14px; border: 2px solid var(--primary);
+    border-radius: 6px; background: var(--darkened-bg); word-break: break-all;
+    user-select: all;
+  }
+  .key-created .copy { padding: 0 18px; cursor: pointer; }
+  .key-created dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 20px 0; }
+  .key-created dt { color: var(--body-quiet-color); }
+  .key-created pre { background: var(--darkened-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">Home</a> &rsaquo;
+  <a href="{% url 'admin:wit_apikey_changelist' %}">API keys</a> &rsaquo; Created
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="key-created">
+  <p class="warn"><strong>Copy this key now.</strong> It is shown only once and cannot be recovered.
+    If you lose it, revoke this key and create a new one.</p>
+
+  <div class="secret-row">
+    <code class="secret" id="api-key-secret">{{ secret }}</code>
+    <button type="button" class="copy button" id="copy-secret">Copy</button>
+  </div>
+
+  <dl>
+    <dt>Name</dt><dd>{{ api_key.name }}</dd>
+    <dt>Rate limit</dt><dd>{{ api_key.rate_per_minute }} requests / minute</dd>
+    <dt>Expires</dt><dd>{{ api_key.expires_at|default:"never" }}</dd>
+  </dl>
+
+  <p>Try it:</p>
+  <pre>curl -H "Authorization: Bearer {{ secret }}" \
+  "{{ request.scheme }}://{{ request.get_host }}/v1/wit/hot-take/?q=tabs"</pre>
+
+  <p><a href="{% url 'admin:wit_apikey_changelist' %}">Back to API keys</a></p>
+</div>
+<script>
+  document.getElementById("copy-secret").addEventListener("click", function () {
+    var button = this;
+    navigator.clipboard.writeText(document.getElementById("api-key-secret").textContent)
+      .then(function () { button.textContent = "Copied"; });
+  });
+</script>
+{% endblock %}

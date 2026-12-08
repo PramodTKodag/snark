@@ -9,34 +9,6 @@ from wit import stats
 from wit.models import ResponseLog
 
 
-@pytest.fixture
-def admin_urls():
-    """Register the admin URLconf for the duration of a test.
-
-    The session-scoped conftest fixture builds ``base.urls`` with
-    ``ADMIN_ENABLED=False`` (no admin namespace), so the default admin index
-    would raise ``NoReverseMatch`` while building the app list. Enable the admin
-    route here, then restore the disabled state afterwards so other routing
-    tests still see /admin/ as unregistered.
-    """
-    import importlib
-
-    import base.urls as urls
-    from django.conf import settings as dj_settings
-    from django.urls import clear_url_caches
-
-    original = dj_settings.ADMIN_ENABLED
-    dj_settings.ADMIN_ENABLED = True
-    importlib.reload(urls)
-    clear_url_caches()
-    try:
-        yield
-    finally:
-        dj_settings.ADMIN_ENABLED = original
-        importlib.reload(urls)
-        clear_url_caches()
-
-
 def _log(
     persona,
     provider="groq",
