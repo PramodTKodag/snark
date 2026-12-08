@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Spend caps: each API key has a monthly USD budget (`429 budget_exceeded` once spent), and `DAILY_BUDGET_USD` caps the whole deployment per day (`503 daily_budget_exhausted`). Spend is counted in cache from real generation cost; cached responses are free, and the check fails closed (`503 budget_unavailable`) if spend cannot be read. The admin shows each key's budget and spend this month
 - API keys: operators issue `snk_` keys in the admin; send them as `Authorization: Bearer`. Each key has its own per-minute rate limit, and only its SHA-256 hash is stored. An invalid, revoked or expired key returns `401 invalid_api_key` instead of falling back to anonymous access. A new key's secret is shown once on a dedicated admin page, and the API key scheme appears in Swagger and ReDoc
 - `run_evals` management command and `wit/evals.py`: golden humor cases checked against rules (required format, sentence cap, on-topic, no stock filler) using the configured provider
 

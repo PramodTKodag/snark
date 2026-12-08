@@ -4,6 +4,7 @@ from django.core.cache import cache
 from django.template.response import TemplateResponse
 from django.utils.cache import add_never_cache_headers, patch_cache_control
 
+from . import spend
 from .maintenance import prune_response_logs
 from .models import ApiKey, Persona, ResponseLog
 from .services import persona_cache_key
@@ -115,6 +116,8 @@ class ApiKeyAdmin(admin.ModelAdmin):
         "prefix",
         "status",
         "rate_per_minute",
+        "monthly_budget_usd",
+        "spent_this_month",
         "expires_at",
         "last_used_at",
     )
@@ -123,14 +126,25 @@ class ApiKeyAdmin(admin.ModelAdmin):
     fields = (
         "name",
         "rate_per_minute",
+        "monthly_budget_usd",
         "expires_at",
         "is_active",
         "prefix",
+        "spent_this_month",
         "last_used_at",
         "created_at",
     )
-    readonly_fields = ("prefix", "last_used_at", "created_at")
+    readonly_fields = ("prefix", "spent_this_month", "last_used_at", "created_at")
     actions = ("revoke",)
+
+    @admin.display(description="Spent this month")
+    def spent_this_month(self, obj):
+        if obj.pk is None:
+            return "-"
+        try:
+            return f"${spend.key_spend_usd(obj):.2f}"
+        except Exception:
+            return "unavailable"
 
     def save_model(self, request, obj, form, change):
         if not change:
