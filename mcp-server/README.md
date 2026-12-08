@@ -33,8 +33,17 @@ package just exposes a curated set of endpoints as MCP tools.
    (default `http://localhost:8100`). If your stack runs on another port (e.g.
    `WIT_PORT=8200` in `.env`), set `SNARK_API_URL` to match.
 
-> **Not yet published to PyPI.** Until it is, install from source (below). Once
-> published, the simplest form will be `uvx snark-mcp` with no clone needed.
+## Install from PyPI
+
+No clone needed. Run it straight from PyPI with [`uvx`](https://docs.astral.sh/uv/):
+
+```bash
+uvx snark-mcp
+```
+
+Or install it with `pip install snark-mcp`. In the client configs below, replace
+the `/path/to/snark/mcp-server/.venv/bin/snark-mcp` command with `uvx` and pass
+`snark-mcp` as its argument.
 
 ## Install from source
 
