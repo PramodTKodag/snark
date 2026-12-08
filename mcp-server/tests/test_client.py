@@ -177,3 +177,107 @@ async def test_wit_encodes_persona_slug():
     )
     await _client().wit("a/../b")
     assert route.called
+
+
+KEY = "snk_" + "k" * 43
+
+
+def _keyed_client(base_url=BASE):
+    return SnarkClient(base_url=base_url, api_key=KEY)
+
+
+def _ok():
+    return httpx.Response(200, json={"response": "r", "persona": "p", "cached": False})
+
+
+@respx.mock
+async def test_get_sends_the_api_key_as_a_bearer_token():
+    route = respx.get(f"{BASE}/v1/wit/hot-take/").mock(return_value=_ok())
+    await _keyed_client().wit("hot-take")
+    assert route.calls.last.request.headers["authorization"] == f"Bearer {KEY}"
+
+
+@respx.mock
+async def test_post_sends_the_api_key_as_a_bearer_token():
+    route = respx.post(f"{BASE}/v1/wit/reply/").mock(return_value=_ok())
+    await _keyed_client().reply("hello")
+    assert route.calls.last.request.headers["authorization"] == f"Bearer {KEY}"
+
+
+@respx.mock
+async def test_no_authorization_header_without_a_key():
+    route = respx.get(f"{BASE}/v1/wit/hot-take/").mock(return_value=_ok())
+    await SnarkClient(base_url=BASE, api_key=None).wit("hot-take")
+    assert "authorization" not in route.calls.last.request.headers
+
+
+@respx.mock
+async def test_key_is_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("SNARK_API_KEY", KEY)
+    route = respx.get(f"{BASE}/v1/wit/hot-take/").mock(return_value=_ok())
+    await SnarkClient(base_url=BASE).wit("hot-take")
+    assert route.calls.last.request.headers["authorization"] == f"Bearer {KEY}"
+
+
+@respx.mock
+async def test_key_is_sent_over_https_to_a_remote_host():
+    route = respx.get("https://snark.example.com/v1/wit/hot-take/").mock(
+        return_value=_ok()
+    )
+    await _keyed_client("https://snark.example.com").wit("hot-take")
+    assert route.called
+
+
+@respx.mock
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
+async def test_key_is_sent_over_plain_http_to_the_local_machine(host):
+    route = respx.get(f"http://{host}:8100/v1/wit/hot-take/").mock(return_value=_ok())
+    await _keyed_client(f"http://{host}:8100").wit("hot-take")
+    assert route.called
+
+
+async def test_key_is_never_sent_over_plain_http_to_a_remote_host():
+    with respx.mock(assert_all_called=False) as router:
+        route = router.get(url__startswith="http://snark.example.com")
+        with pytest.raises(SnarkAPIError, match="https://") as exc:
+            await _keyed_client("http://snark.example.com").wit("hot-take")
+    assert not route.called
+    assert KEY not in str(exc.value)
+
+
+@respx.mock
+async def test_rejected_key_gives_an_actionable_error():
+    respx.get(f"{BASE}/v1/wit/hot-take/").mock(
+        return_value=httpx.Response(
+            401, json={"error": "Invalid API key", "code": "invalid_api_key"}
+        )
+    )
+    with pytest.raises(SnarkAPIError, match="SNARK_API_KEY") as exc:
+        await _keyed_client().wit("hot-take")
+    assert exc.value.status_code == 401
+    assert KEY not in str(exc.value)
+
+
+@respx.mock
+async def test_budget_error_is_passed_through_with_retry_after():
+    respx.get(f"{BASE}/v1/wit/hot-take/").mock(
+        return_value=httpx.Response(
+            429,
+            json={"error": "Monthly budget exceeded", "code": "budget_exceeded"},
+            headers={"Retry-After": "3600"},
+        )
+    )
+    with pytest.raises(SnarkAPIError) as exc:
+        await _keyed_client().wit("hot-take")
+    assert "Monthly budget exceeded" in str(exc.value)
+    assert "3600" in str(exc.value)
+
+
+@respx.mock
+async def test_unauthorised_error_names_the_setting_even_when_no_key_is_set():
+    respx.get(f"{BASE}/v1/wit/hot-take/").mock(
+        return_value=httpx.Response(401, json={"error": "Invalid API key"})
+    )
+    with pytest.raises(SnarkAPIError) as exc:
+        await SnarkClient(base_url=BASE, api_key=None).wit("hot-take")
+    assert "SNARK_API_KEY" in str(exc.value)

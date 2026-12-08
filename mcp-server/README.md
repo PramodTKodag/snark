@@ -157,6 +157,98 @@ SNARK_API_URL=http://localhost:8100 mcp-server/.venv/bin/snark-mcp --http     # 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `SNARK_API_URL` | `http://localhost:8100` | Base URL of the Snark REST API |
+| `SNARK_API_KEY` | — | API key (`snk_...`) issued by the instance operator, sent as `Authorization: Bearer`. Optional |
+
+### API keys
+
+A Snark instance can issue API keys with their own rate limit and monthly
+spend cap. Without a key, the instance's anonymous per-IP limit applies. To use
+one, add it to the server's environment in your client config:
+
+```bash
+claude mcp add snark \
+  -e SNARK_API_URL=https://snark.example.com \
+  -e SNARK_API_KEY=snk_... \
+  -- uvx snark-mcp
+```
+
+The same `SNARK_API_KEY` entry goes in the `env` block of the Claude Desktop and
+Cursor configs above. The key is only ever sent to `SNARK_API_URL`, and the
+server refuses to send it over plain `http://` to anything but `localhost`. If
+the key is rejected, expired or over its budget, the tool returns that reason
+so the model can tell you.
+
+**Keep the key out of files you commit.** MCP servers started over stdio read
+credentials from their environment, so prefer one of these over pasting the key
+into a shared config:
+
+- **Shell variable.** Export `SNARK_API_KEY` in your shell profile, and in a
+  committed `.mcp.json` reference it instead of writing it:
+  `"env": { "SNARK_API_KEY": "${SNARK_API_KEY}" }` (Claude Code expands `${VAR}`).
+- **VS Code.** Declare a masked prompt and reference it, so the key is asked for
+  once and stored by VS Code, not in the file:
+  `"inputs": [{ "type": "promptString", "id": "snark-key", "description": "Snark API key", "password": true }]`
+  with `"env": { "SNARK_API_KEY": "${input:snark-key}" }`.
+- **Secret manager.** Launch through one, for example 1Password:
+  `op run -- uvx snark-mcp` with `SNARK_API_KEY=op://vault/snark/key`.
+
+`claude mcp add -e` keeps the key in your own user config, outside the repo, so
+it is fine for personal use. Never commit a key; if one leaks, revoke it in the
+Snark admin and issue a new one.
+
+## Run it standalone
+
+From the repo root, the Makefile wraps the common modes (`SNARK_API_URL` defaults
+to `http://localhost:$(WIT_PORT)` from your `.env`, else `:8100`):
+
+```bash
+make mcp            # stdio (what MCP clients spawn; waits on stdin)
+make mcp-http       # Streamable HTTP on MCP_PORT (default 8000) -> http://127.0.0.1:8000/mcp
+make mcp-inspect    # open the MCP Inspector against a stdio server
+make mcp-test       # run the test suite
+
+# overrides:
+make mcp-http SNARK_API_URL=http://localhost:8200 MCP_PORT=8001
+```
+
+Or directly:
+
+```bash
+SNARK_API_URL=http://localhost:8100 mcp-server/.venv/bin/snark-mcp            # stdio
+SNARK_API_URL=http://localhost:8100 mcp-server/.venv/bin/snark-mcp --http     # Streamable HTTP
+```
+
+> A bare stdio launch just waits on stdin — that's normal; stdio servers are meant
+> to be spawned by an MCP client. To poke at it by hand, use `make mcp-inspect`
+> (Inspector UI) or `--http` plus a real JSON-RPC client. A plain browser GET to
+> the HTTP endpoint returns `406 Not Acceptable` by design (MCP clients must send
+> `Accept: text/event-stream`).
+
+## Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SNARK_API_URL` | `http://localhost:8100` | Base URL of the Snark REST API |
+| `SNARK_API_KEY` | — | API key (`snk_...`) issued by the instance operator, sent as `Authorization: Bearer`. Optional |
+
+### API keys
+
+A Snark instance can issue API keys with their own rate limit and monthly
+spend cap. Without a key, the instance's anonymous per-IP limit applies. To use
+one, add it to the server's environment in your client config:
+
+```bash
+claude mcp add snark \
+  -e SNARK_API_URL=https://snark.example.com \
+  -e SNARK_API_KEY=snk_... \
+  -- uvx snark-mcp
+```
+
+The same `SNARK_API_KEY` entry goes in the `env` block of the Claude Desktop and
+Cursor configs above. The key is only ever sent to `SNARK_API_URL`, and the
+server refuses to send it over plain `http://` to anything but `localhost`. If
+the key is rejected, expired or over its budget, the tool returns that reason
+so the model can tell you.
 
 ## Testing
 

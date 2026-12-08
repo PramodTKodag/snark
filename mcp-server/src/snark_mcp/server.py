@@ -223,7 +223,7 @@ async def snark_list_personas() -> list:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="snark-mcp",
-        description="MCP server for the Snark humor API (set SNARK_API_URL to point at an instance).",
+        description="MCP server for the Snark humor API (set SNARK_API_URL to point at an instance; SNARK_API_KEY if it needs a key).",
     )
     parser.add_argument(
         "--http",
