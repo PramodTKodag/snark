@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `make` project targets (`test`, `lint`, `format`, `migrate`, `makemigrations`, `seed`, `shell`, `admin`, `ensure-admin`, `prune-logs`, `update-pricing`) now run inside the dev container instead of requiring Python on the host; the separate `*-docker` targets are removed
 - Roast, rate-anything, and worth-it persona prompts now ask for criteria and jokes specific to the subject instead of forcing name puns and stock cosmic/pizza metrics
 
 ### Fixed
