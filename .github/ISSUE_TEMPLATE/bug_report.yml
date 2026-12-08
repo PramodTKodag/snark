@@ -52,6 +52,6 @@ body:
       placeholder: |
         - Deployment: Docker / local
         - Python version:
-        - AI provider: groq / gemini / claude
+        - AI provider: ollama / gemini / claude
     validations:
       required: false

@@ -426,13 +426,11 @@ class TestShippedProvidersFile:
             Path(django_settings.BASE_DIR).parent / "config" / "providers.yaml"
         )
 
-        assert config.default == "groq"
-        assert config.fallback == ("groq", "gemini", "claude")
+        assert config.default == "ollama"
+        assert config.fallback == ("ollama", "gemini", "claude")
         ollama = config.providers["ollama"]
         assert ollama.key_env is None
         assert ollama.free is True
-        assert "ollama" not in config.fallback
-        assert config.providers["groq"].extra_body == {"reasoning_effort": "low"}
 
     def test_default_setting_points_at_the_shipped_file(self):
         expected = Path(django_settings.BASE_DIR).parent / "config" / "providers.yaml"
@@ -472,15 +470,15 @@ class TestProviderAvailability:
 
     def test_openai_compatible_unavailable_without_key(self):
         spec = ProviderSpec(
-            name="groq",
+            name="hosted",
             type=ProviderType.OPENAI_COMPATIBLE,
             model="m",
-            key_env="GROQ_API_KEY",
+            key_env="HOSTED_API_KEY",
             url="https://llm.example.test/v1",
         )
         provider = OpenAICompatibleProvider(spec, "")
         assert provider.is_available() is False
-        with pytest.raises(ProviderError, match="GROQ_API_KEY"):
+        with pytest.raises(ProviderError, match="HOSTED_API_KEY"):
             provider.generate("system", "user")
 
 

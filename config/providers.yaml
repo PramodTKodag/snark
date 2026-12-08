@@ -3,20 +3,10 @@
 # that holds the key. Keyless providers (a local Ollama) omit `key`.
 # Switch providers by editing `default:`, then restart. The prod image bakes this
 # file in, so rebuild it or mount your own file (AI_PROVIDERS_FILE) there.
-default: groq
-fallback: [groq, gemini, claude]
+default: ollama
+fallback: [ollama, gemini, claude]
 
 providers:
-  groq:
-    type: openai_compatible
-    url: https://api.groq.com/openai/v1
-    key: GROQ_API_KEY
-    model: openai/gpt-oss-20b
-    # Sent verbatim in every request body. Reasoning models spend part of the
-    # token budget thinking; "low" keeps the answer inside the persona budget.
-    extra_body:
-      reasoning_effort: low
-
   ollama:
     type: openai_compatible
     url: http://host.docker.internal:11434/v1

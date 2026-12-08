@@ -28,7 +28,7 @@ CUSTOM_HEADERS_ENV = "OPENAI_CUSTOM_HEADERS"
 class OpenAICompatibleProvider(SpecBackedProvider):
     """Chat-completions provider for any OpenAI-compatible endpoint.
 
-    Serves Groq, Ollama, OpenRouter, vLLM and the like from a ``ProviderSpec``.
+    Serves Ollama, OpenRouter, vLLM and the like from a ``ProviderSpec``.
     The configured key and url are the only credentials and endpoint used;
     ambient ``OPENAI_*`` settings are suppressed.
     """

@@ -11,7 +11,7 @@ from wit.models import ResponseLog
 
 def _log(
     persona,
-    provider="groq",
+    provider="ollama",
     model="m",
     tokens=10,
     latency=100,
@@ -51,13 +51,13 @@ def test_dashboard_kpis(persona_no):
 
 @pytest.mark.django_db
 def test_provider_breakdown_shares(persona_no):
-    _log(persona_no, provider="groq")
-    _log(persona_no, provider="groq")
+    _log(persona_no, provider="ollama")
+    _log(persona_no, provider="ollama")
     _log(persona_no, provider="claude")
     rows = stats.provider_breakdown()
-    groq = next(r for r in rows if r["provider"] == "groq")
-    assert groq["count"] == 2
-    assert groq["share"] == pytest.approx(66.7, abs=0.1)
+    ollama = next(r for r in rows if r["provider"] == "ollama")
+    assert ollama["count"] == 2
+    assert ollama["share"] == pytest.approx(66.7, abs=0.1)
 
 
 @pytest.mark.django_db
@@ -103,7 +103,7 @@ def test_unused_personas(persona_no, persona_roast):
 @pytest.mark.django_db
 def test_cost_estimate(persona_no, claude_priced_providers):
     # claude priced in the providers file: input $1/1M, output $3/1M.
-    # groq is not in the file and its model "m" is not in the vendored map.
+    # ollama is not in the file and its model "m" is not in the vendored map.
     _log(
         persona_no,
         provider="claude",
@@ -111,9 +111,9 @@ def test_cost_estimate(persona_no, claude_priced_providers):
         input_tokens=1_000_000,
         output_tokens=1_000_000,
     )
-    _log(persona_no, provider="groq", tokens=500_000, input_tokens=500_000)
+    _log(persona_no, provider="ollama", tokens=500_000, input_tokens=500_000)
     cost = stats.cost_estimate()
-    # 1M input * $1/1M + 1M output * $3/1M = $4.00; groq (model "m") = $0.
+    # 1M input * $1/1M + 1M output * $3/1M = $4.00; ollama (model "m") = $0.
     assert cost["total"] == pytest.approx(4.0, abs=0.001)
     assert cost["configured"] is True
     claude = next(r for r in cost["per_provider"] if r["provider"] == "claude")
@@ -129,7 +129,7 @@ def test_cost_by_persona(persona_no, persona_roast, claude_priced_providers):
         input_tokens=1_000_000,
         output_tokens=1_000_000,
     )  # $4.00
-    _log(persona_roast, provider="groq", tokens=500_000, input_tokens=500_000)  # $0.00
+    _log(persona_roast, provider="ollama", tokens=500_000, input_tokens=500_000)  # $0.00
     rows = stats.cost_by_persona()
     top = rows[0]
     assert top["slug"] == "say-no"

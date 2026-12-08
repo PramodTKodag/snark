@@ -7,7 +7,7 @@ from wit.providers.base import AIResponse, ContentFilterError, ProviderError
 from wit.services import WitService
 
 
-def _response(provider="groq", model="m"):
+def _response(provider="ollama", model="m"):
     return AIResponse(
         text="ok", tokens_used=1, model=model, provider=provider, latency_ms=1
     )
@@ -22,8 +22,8 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
-        primary.generate.return_value = _response("groq")
+        primary.name = "ollama"
+        primary.generate.return_value = _response("ollama")
         mock_registry.get.return_value = primary
 
         WitService.generate("say-no")
@@ -33,7 +33,7 @@ class TestGenerationEventRecording:
         assert event.fell_back is False
         assert event.content_filtered is False
         assert event.streamed is False
-        assert event.provider_name == "groq"
+        assert event.provider_name == "ollama"
         assert event.persona_id == persona_no.id
 
     @patch("wit.services.ProviderRegistry")
@@ -43,7 +43,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         primary.generate.side_effect = ProviderError("down")
         fallback = MagicMock()
         fallback.name = "gemini"
@@ -66,10 +66,10 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         primary.generate.side_effect = [
             ContentFilterError("blocked"),
-            _response("groq"),
+            _response("ollama"),
         ]
         mock_registry.get.return_value = primary
 
@@ -87,7 +87,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         # primary filters, softened retry also filters -> fall back
         primary.generate.side_effect = [
             ContentFilterError("blocked"),
@@ -113,7 +113,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         primary.generate.side_effect = ProviderError("down")
         mock_registry.get.return_value = primary
         mock_registry.get_fallbacks.return_value = []
@@ -124,7 +124,7 @@ class TestGenerationEventRecording:
         event = GenerationEvent.objects.get()
         assert event.success is False
         assert event.fell_back is False
-        assert event.provider_name == "groq"
+        assert event.provider_name == "ollama"
         # The failure reason is captured for querying (DB + future Loki).
         assert event.error_code == "provider_error"
         assert "down" in event.error_detail
@@ -141,8 +141,8 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
-        primary.generate.return_value = _response("groq")
+        primary.name = "ollama"
+        primary.generate.return_value = _response("ollama")
         mock_registry.get.return_value = primary
 
         with patch.object(
@@ -160,7 +160,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         provider = MagicMock()
-        provider.name = "groq"
+        provider.name = "ollama"
         provider.model = "test-model"
         provider.generate_stream.return_value = iter(["No", " thanks"])
         mock_registry.get.return_value = provider
@@ -173,7 +173,7 @@ class TestGenerationEventRecording:
         assert event.success is True
         assert event.fell_back is False
         assert event.content_filtered is False
-        assert event.provider_name == "groq"
+        assert event.provider_name == "ollama"
 
     @patch("wit.services.ProviderRegistry")
     @patch("wit.services.cache")
@@ -182,7 +182,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         primary.generate_stream.side_effect = ProviderError("down")
         fallback = MagicMock()
         fallback.name = "gemini"
@@ -206,7 +206,7 @@ class TestGenerationEventRecording:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
+        primary.name = "ollama"
         primary.generate_stream.side_effect = ContentFilterError("blocked")
         mock_registry.get.return_value = primary
         mock_registry.get_fallbacks.return_value = []
@@ -224,7 +224,7 @@ class TestGenerationEventRecording:
 class TestReliabilityStats:
     def _event(self, **kwargs):
         defaults = dict(
-            provider_name="groq",
+            provider_name="ollama",
             model_name="m",
             success=True,
             fell_back=False,
@@ -261,13 +261,13 @@ class TestReliabilityStats:
         assert r["content_filter_rate"] == 0.0
 
     def test_provider_error_breakdown(self):
-        self._event(provider_name="groq", success=False)
-        self._event(provider_name="groq", success=False)
+        self._event(provider_name="ollama", success=False)
+        self._event(provider_name="ollama", success=False)
         self._event(provider_name="gemini", success=False)
-        self._event(provider_name="groq", success=True)  # not an error
+        self._event(provider_name="ollama", success=True)  # not an error
 
         rows = stats.provider_error_breakdown()
-        assert rows[0] == {"provider": "groq", "errors": 2}
+        assert rows[0] == {"provider": "ollama", "errors": 2}
         assert {"provider": "gemini", "errors": 1} in rows
 
 
@@ -280,8 +280,8 @@ class TestGenerationEventLogging:
     ):
         mock_cache.get.return_value = None
         primary = MagicMock()
-        primary.name = "groq"
-        primary.generate.return_value = _response("groq", "m1")
+        primary.name = "ollama"
+        primary.generate.return_value = _response("ollama", "m1")
         mock_registry.get.return_value = primary
 
         with caplog.at_level("INFO", logger="wit.services"):
@@ -289,7 +289,7 @@ class TestGenerationEventLogging:
 
         rec = next(r for r in caplog.records if r.getMessage() == "generation_event")
         assert rec.event == "generation_event"
-        assert rec.provider == "groq"
+        assert rec.provider == "ollama"
         assert rec.model == "m1"
         assert rec.success is True
         assert rec.fell_back is False
@@ -303,7 +303,7 @@ class TestGenerationEventLogging:
         with patch("wit.services.logger.info", side_effect=RuntimeError("boom")):
             WitService._record_event(
                 persona_no,
-                "groq",
+                "ollama",
                 "m1",
                 success=True,
                 fell_back=False,
@@ -319,7 +319,7 @@ class TestGenerationCounters:
         from wit.metrics import GENERATIONS_TOTAL
 
         labels = {
-            "provider": "groq",
+            "provider": "ollama",
             "success": "true",
             "fell_back": "false",
             "content_filtered": "false",
@@ -327,7 +327,7 @@ class TestGenerationCounters:
         before = GENERATIONS_TOTAL.labels(**labels)._value.get()
         WitService._record_event(
             persona_no,
-            "groq",
+            "ollama",
             "m1",
             success=True,
             fell_back=False,
