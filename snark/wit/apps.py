@@ -7,7 +7,10 @@ class WitConfig(AppConfig):
     verbose_name = "Wit"
 
     def ready(self):
-        from . import signals  # noqa: F401  (registers signal receivers)
+        from . import (  # noqa: F401  (signal receivers, OpenAPI extension)
+            schema,
+            signals,
+        )
         from .providers import ProviderRegistry
 
         # Fail closed: an invalid providers file stops startup.

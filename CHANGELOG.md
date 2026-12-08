@@ -9,11 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- API keys: operators issue `snk_` keys in the admin; send them as `Authorization: Bearer`. Each key has its own per-minute rate limit, and only its SHA-256 hash is stored. An invalid, revoked or expired key returns `401 invalid_api_key` instead of falling back to anonymous access. A new key's secret is shown once on a dedicated admin page, and the API key scheme appears in Swagger and ReDoc
 - `run_evals` management command and `wit/evals.py`: golden humor cases checked against rules (required format, sentence cap, on-topic, no stock filler) using the configured provider
 
 ### Changed
 
 - `make` project targets (`test`, `lint`, `format`, `migrate`, `makemigrations`, `seed`, `shell`, `admin`, `ensure-admin`, `prune-logs`, `update-pricing`) now run inside the dev container instead of requiring Python on the host; the separate `*-docker` targets are removed
+- Rate-limit (`429`) responses now use the API's standard error body, `{"error": ..., "code": "rate_limited"}`, instead of DRF's `{"detail": ...}`
 - Roast, rate-anything, and worth-it persona prompts now ask for criteria and jokes specific to the subject instead of forcing name puns and stock cosmic/pizza metrics
 
 ### Fixed

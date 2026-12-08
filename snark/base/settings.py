@@ -82,6 +82,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "EXCEPTION_HANDLER": "wit.exceptions.api_exception_handler",
     "NUM_PROXIES": NUM_PROXIES,
     # No default throttle — BaseWitView applies WitAnonThrottle explicitly.
     # This keeps Swagger/schema/health views unthrottled.

@@ -12,9 +12,9 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
-from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from .authentication import ApiKeyAuthentication
 from .constants import ALLOWED_MOODS
 from .docs import (
     BATCH_DESC,
@@ -79,6 +79,7 @@ from .serializers import (
 )
 from .services import PersonaNotFoundError, WitService
 from .stats import usage_stats
+from .throttling import ApiKeyRateThrottle, WitAnonThrottle
 from .url_fetch import UnsafeUrlError, UrlUnreachableError, fetch_url
 
 logger = logging.getLogger(__name__)
@@ -101,8 +102,8 @@ def _get_version():
         return "0.1.0"
 
 
-class WitAnonThrottle(AnonRateThrottle):
-    rate = "50/hour"
+# Anonymous callers are limited per IP; key holders per key.
+THROTTLES = [WitAnonThrottle, ApiKeyRateThrottle]
 
 
 class EventStreamRenderer(BaseRenderer):
@@ -123,9 +124,9 @@ class EventStreamRenderer(BaseRenderer):
 
 
 class BaseWitView(APIView):
-    authentication_classes = []
+    authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
-    throttle_classes = [WitAnonThrottle]
+    throttle_classes = THROTTLES
     renderer_classes = [JSONRenderer, EventStreamRenderer]
     # Endpoints that need a non-empty ?q= set require_q = True; q_hint
     # optionally extends the 400 message with per-endpoint guidance.
@@ -975,9 +976,9 @@ class StatsView(APIView):
     responses={200: WitResponseSerializer},
 )
 class ReplyView(APIView):
-    authentication_classes = []
+    authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
-    throttle_classes = [WitAnonThrottle]
+    throttle_classes = THROTTLES
 
     def post(self, request):
         serializer = ReplyRequestSerializer(data=request.data)
@@ -1035,9 +1036,9 @@ class ReplyView(APIView):
     responses={200: BatchResponseSerializer},
 )
 class BatchView(APIView):
-    authentication_classes = []
+    authentication_classes = [ApiKeyAuthentication]
     permission_classes = []
-    throttle_classes = [WitAnonThrottle]
+    throttle_classes = THROTTLES
 
     def post(self, request):
         serializer = BatchRequestSerializer(data=request.data)
