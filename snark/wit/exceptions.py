@@ -52,6 +52,19 @@ _ERROR_BODIES = (
 )
 
 
+# Raised when a call is refused for spend, so streaming and batch code that
+# cannot let them reach DRF's handler can report them in the same shape.
+SPEND_ERRORS = (BudgetExceeded, DailyBudgetExhausted, BudgetUnavailable)
+
+
+def error_body(exc):
+    """The API's ``{"error", "code"}`` body for ``exc``, or ``None`` if it has none."""
+    for error_class, message, code in _ERROR_BODIES:
+        if isinstance(exc, error_class):
+            return {"error": message, "code": code}
+    return None
+
+
 def api_exception_handler(exc, context):
     """DRF's handler, with auth, throttle and budget errors in the API's error shape."""
     response = exception_handler(exc, context)
@@ -59,10 +72,9 @@ def api_exception_handler(exc, context):
         if isinstance(exc, _CACHE_STORE_ERRORS):
             return _cache_unavailable_response(exc)
         return None
-    for error_class, message, code in _ERROR_BODIES:
-        if isinstance(exc, error_class):
-            response.data = {"error": message, "code": code}
-            break
+    body = error_body(exc)
+    if body is not None:
+        response.data = body
     return response
 
 

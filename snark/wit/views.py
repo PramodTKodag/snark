@@ -55,6 +55,7 @@ from .docs import (
     TLDR_DESC,
     WORTH_IT_DESC,
 )
+from .exceptions import SPEND_ERRORS, error_body
 from .github import (
     GitHubError,
     GitHubUserNotFoundError,
@@ -260,6 +261,8 @@ class BaseWitView(SpendGuardMixin, APIView):
         except PersonaNotFoundError:
             err = {"error": f"Persona '{slug}' not found", "code": "persona_not_found"}
             yield f"data: {json.dumps(err)}\n\n"
+        except SPEND_ERRORS as exc:
+            yield f"data: {json.dumps(error_body(exc))}\n\n"
         except ProviderError:
             err = {
                 "error": "AI service temporarily unavailable",
@@ -1087,6 +1090,8 @@ class BatchView(SpendGuardMixin, APIView):
                         "persona": slug,
                     }
                 )
+            except SPEND_ERRORS as exc:
+                results.append({**error_body(exc), "persona": slug})
             except ProviderError as exc:
                 logger.error("Batch ProviderError for slug=%s: %s", slug, exc)
                 results.append(
