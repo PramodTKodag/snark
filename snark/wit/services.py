@@ -78,7 +78,6 @@ class WitService:
             ai_response.input_tokens,
             ai_response.output_tokens,
         )
-        spend.record(cost_usd)
 
         # One structured, machine-parseable event per generation (Loki/Grafana).
         # INFO and privacy-safe: carries usage/cost metadata, never raw input.
@@ -134,56 +133,66 @@ class WitService:
         start = time.monotonic()
         last_error: Exception | None = None
         content_filtered = False
+        prompt_chars = len(system_prompt) + len(user_prompt)
         for index, provider in enumerate(providers):
+            hold = WitService._hold(provider, prompt_chars, max_tokens)
             collected: list[str] = []
             # Set from the provider's terminal StreamUsage marker. If the stream
             # errors before that marker (content filter / provider failure), it
             # stays None and _log_stream records 0 tokens for the partial run.
             usage: StreamUsage | None = None
             try:
-                for chunk in provider.generate_stream(
-                    system_prompt=system_prompt,
-                    user_prompt=user_prompt,
-                    temperature=persona.temperature,
-                    max_tokens=max_tokens,
-                ):
-                    if isinstance(chunk, StreamUsage):
-                        usage = chunk  # terminal marker, not response text
-                        continue
-                    collected.append(chunk)
-                    yield {"delta": chunk}
-            except (ContentFilterError, ProviderError) as exc:
-                last_error = exc
-                if isinstance(exc, ContentFilterError):
-                    content_filtered = True
-                if collected:
-                    # Partial output already sent — can't cleanly switch providers.
+                try:
+                    for chunk in provider.generate_stream(
+                        system_prompt=system_prompt,
+                        user_prompt=user_prompt,
+                        temperature=persona.temperature,
+                        max_tokens=max_tokens,
+                    ):
+                        if isinstance(chunk, StreamUsage):
+                            usage = chunk  # terminal marker, not response text
+                            continue
+                        collected.append(chunk)
+                        yield {"delta": chunk}
+                except (ContentFilterError, ProviderError) as exc:
+                    last_error = exc
+                    if isinstance(exc, ContentFilterError):
+                        content_filtered = True
+                    if collected:
+                        # Partial output already sent — can't cleanly switch providers.
+                        logger.warning(
+                            "Stream failed mid-response on %s: %s", provider.name, exc
+                        )
+                        break
                     logger.warning(
-                        "Stream failed mid-response on %s: %s", provider.name, exc
+                        "Stream provider %s failed, trying next: %s",
+                        provider.name,
+                        exc,
                     )
-                    break
-                logger.warning(
-                    "Stream provider %s failed, trying next: %s", provider.name, exc
-                )
-                continue
+                    continue
 
-            text = "".join(collected)
-            latency_ms = int((time.monotonic() - start) * 1000)
-            WitService._log_stream(
-                persona, user_input, text, provider, latency_ms, usage
-            )
-            model_name = provider.model
-            WitService._record_event(
-                persona,
-                provider.name,
-                model_name,
-                success=True,
-                fell_back=index > 0,
-                content_filtered=content_filtered,
-                streamed=True,
-            )
-            yield {"persona": persona.name, "done": True}
-            return
+                text = "".join(collected)
+                latency_ms = int((time.monotonic() - start) * 1000)
+                WitService._log_stream(
+                    persona, user_input, text, provider, latency_ms, usage
+                )
+                model_name = provider.model
+                WitService._record_event(
+                    persona,
+                    provider.name,
+                    model_name,
+                    success=True,
+                    fell_back=index > 0,
+                    content_filtered=content_filtered,
+                    streamed=True,
+                )
+                yield {"persona": persona.name, "done": True}
+                return
+            finally:
+                # Also runs when the client disconnects mid-stream (GeneratorExit).
+                WitService._settle_stream_hold(
+                    hold, provider, usage, collected, prompt_chars
+                )
 
         WitService._record_event(
             persona,
@@ -197,6 +206,71 @@ class WitService:
             error_detail=str(last_error)[:300] if last_error else "",
         )
         raise last_error or ProviderError("All AI providers failed to stream")
+
+    @staticmethod
+    def _hold(provider, prompt_chars: int, max_tokens: int):
+        """Hold the worst-case cost of one call to ``provider``, or raise.
+
+        One token per prompt character is above any tokenizer's real rate, and
+        ``max_tokens`` caps the output, so the hold covers the true cost.
+        """
+        return spend.reserve(
+            pricing.request_cost(
+                provider.name, provider.model, prompt_chars, max_tokens
+            )
+        )
+
+    @staticmethod
+    def _generate_held(
+        provider, system_prompt: str, user_prompt: str, temperature, max_tokens
+    ):
+        """Call ``provider`` with its worst-case cost held, then charge the real cost."""
+        hold = WitService._hold(
+            provider, len(system_prompt) + len(user_prompt), max_tokens
+        )
+        try:
+            response = provider.generate(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            hold.settle(
+                pricing.request_cost(
+                    response.provider,
+                    response.model,
+                    response.input_tokens,
+                    response.output_tokens,
+                )
+            )
+            return response
+        finally:
+            # Releases only when the call failed; a no-op once settled.
+            hold.release()
+
+    @staticmethod
+    def _settle_stream_hold(hold, provider, usage, collected, prompt_chars):
+        """Charge a stream's hold at its real cost, or at an estimate if cut short.
+
+        A provider bills the tokens it generated even when the client leaves or
+        the stream breaks, so streamed text is charged (one token per character,
+        an upper bound) instead of being released for free.
+        """
+        if usage is not None:
+            cost = pricing.request_cost(
+                provider.name, provider.model, usage.input_tokens, usage.output_tokens
+            )
+        elif collected:
+            cost = pricing.request_cost(
+                provider.name,
+                provider.model,
+                prompt_chars,
+                sum(len(chunk) for chunk in collected),
+            )
+        else:
+            hold.release()
+            return
+        hold.settle(cost)
 
     @staticmethod
     def _log_stream(persona, user_input, text, provider, latency_ms, usage=None):
@@ -220,7 +294,6 @@ class WitService:
             cost_usd = pricing.request_cost(
                 provider.name, model_name, input_tokens, output_tokens
             )
-            spend.record(cost_usd)
             # Structured per-generation event (streamed path); see generate().
             logger.info(
                 "generation",
@@ -326,7 +399,8 @@ class WitService:
         content_filtered = False
         last_error: Exception | None = None
         try:
-            resp = primary.generate(
+            resp = WitService._generate_held(
+                primary,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 temperature=temperature,
@@ -353,7 +427,8 @@ class WitService:
                 "Avoid anything offensive, mean-spirited, or inappropriate."
             )
             try:
-                resp = primary.generate(
+                resp = WitService._generate_held(
+                    primary,
                     system_prompt=softened_system,
                     user_prompt=user_prompt,
                     temperature=max(temperature - 0.2, 0.3),
@@ -381,7 +456,8 @@ class WitService:
         for fallback in ProviderRegistry.get_fallbacks(exclude=primary.name):
             try:
                 logger.info("Falling back to provider: %s", fallback.name)
-                resp = fallback.generate(
+                resp = WitService._generate_held(
+                    fallback,
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     temperature=temperature,

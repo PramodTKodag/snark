@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Spend caps (per-key monthly budget and `DAILY_BUDGET_USD`) are now hard caps. Each provider call first holds its worst-case cost with one atomic increment and is refused if that would pass a cap, then settles to the real cost, so concurrent requests can no longer all pass the same stale total and overshoot. Failed, content-filtered and dropped calls release or settle their hold, streamed text is charged even if the client leaves, and budget refusals during a stream or batch item are reported with their own error code instead of `internal_error`
+
 ## [0.6.0] - 2026-12-08
 
 ### Changed
